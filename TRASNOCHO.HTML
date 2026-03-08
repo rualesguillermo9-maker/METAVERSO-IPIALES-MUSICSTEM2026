@@ -1,0 +1,2448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metaverso 3D Ipiales - Mision Hidrica NASA & SGC</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <style>
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* RESET Y BASE */
+        /* ═══════════════════════════════════════════════════════════════ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            background: #000;
+            color: white;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* SISTEMA DE UI - LAYOUT PRINCIPAL */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: grid;
+            grid-template-areas: 
+                "hud hud hud"
+                "missions . ."
+                "controls . minimap";
+            grid-template-columns: 320px 1fr 280px;
+            grid-template-rows: auto 1fr auto;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        #ui-layer > * {
+            pointer-events: auto;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* HUD SUPERIOR - BARRA DE ESTADO PRINCIPAL */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #hud-superior {
+            grid-area: hud;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.95) 0%, rgba(0, 40, 80, 0.9) 100%);
+            padding: 15px 25px;
+            border-radius: 16px;
+            border: 2px solid rgba(0, 210, 255, 0.4);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+        }
+
+        .hud-title {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .hud-icon {
+            font-size: 40px;
+            filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.5));
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .hud-title-text h1 {
+            font-size: 24px;
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+            letter-spacing: 1px;
+        }
+
+        .hud-subtitle {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* Stats Container */
+        .stats-container {
+            display: flex;
+            gap: 15px;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            min-width: 120px;
+        }
+
+        .stat-box:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+            border-color: rgba(0, 210, 255, 0.3);
+        }
+
+        .stat-icon {
+            font-size: 28px;
+            filter: drop-shadow(0 0 5px rgba(0, 210, 255, 0.5));
+        }
+
+        .stat-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00d2ff;
+            text-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 2px;
+        }
+
+        .progress-box {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.1) 0%, rgba(255, 165, 0, 0.1) 100%);
+            border-color: rgba(255, 215, 0, 0.3);
+        }
+
+        .progress-box .stat-icon {
+            filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.5));
+        }
+
+        .progress-box .stat-number {
+            color: #FFD700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        .mini-progress-bar {
+            width: 60px;
+            height: 6px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .mini-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #FFD700 0%, #FFA500 100%);
+            transition: width 0.5s ease;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* PANEL DE MISIONES - IZQUIERDA */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #missions-panel {
+            grid-area: missions;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.95) 0%, rgba(0, 30, 60, 0.9) 100%);
+            border-radius: 16px;
+            border: 2px solid rgba(255, 215, 0, 0.4);
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+            max-height: calc(100vh - 280px);
+            overflow-y: auto;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-header.compact {
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+        }
+
+        .panel-icon {
+            font-size: 24px;
+        }
+
+        .panel-header h2 {
+            font-size: 18px;
+            color: #FFD700;
+            flex: 1;
+        }
+
+        .progress-badge {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #FFD700;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .main-progress-container {
+            margin-bottom: 20px;
+        }
+
+        .progress-bar-bg {
+            height: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #FFD700 0%, #FFA500 50%, #FF6347 100%);
+            border-radius: 10px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+        }
+
+        .progress-text {
+            display: block;
+            text-align: center;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-top: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .missions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mission-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .mission-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateX(5px);
+            border-color: rgba(0, 210, 255, 0.3);
+        }
+
+        .mission-item[data-status="completed"] {
+            background: rgba(0, 255, 100, 0.1);
+            border-color: rgba(0, 255, 100, 0.3);
+        }
+
+        .mission-item[data-status="completed"] .mission-status {
+            background: #00ff64;
+            border-color: #00ff64;
+        }
+
+        .mission-item[data-status="completed"] .mission-status::after {
+            content: "✓";
+            color: #000;
+            font-weight: bold;
+        }
+
+        .mission-status {
+            width: 24px;
+            height: 24px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .mission-icon {
+            font-size: 20px;
+            width: 30px;
+            text-align: center;
+        }
+
+        .mission-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .mission-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .mission-desc {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 2px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* PANEL DE CONTROLES - INFERIOR IZQUIERDA */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #controls-panel {
+            grid-area: controls;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.9) 0%, rgba(0, 30, 60, 0.85) 100%);
+            border-radius: 16px;
+            border: 2px solid rgba(0, 210, 255, 0.3);
+            padding: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        kbd {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-family: monospace;
+            font-size: 11px;
+            color: #00d2ff;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .tip-box {
+            background: rgba(0, 210, 255, 0.1);
+            border-left: 3px solid #00d2ff;
+            padding: 10px;
+            border-radius: 0 8px 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .tip-icon {
+            font-size: 16px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* MINIMAPA - INFERIOR DERECHA */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #minimap-wrapper {
+            grid-area: minimap;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .minimap-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 20, 40, 0.9);
+            padding: 10px 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .legend {
+            display: flex;
+            gap: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .dot.gold { background: #FFD700; box-shadow: 0 0 5px #FFD700; }
+        .dot.blue { background: #00d2ff; box-shadow: 0 0 5px #00d2ff; }
+        .dot.cyan { background: #00ffff; box-shadow: 0 0 5px #00ffff; }
+
+        #minimap-container {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            background: rgba(0, 20, 40, 0.95);
+            border-radius: 16px;
+            border: 2px solid rgba(0, 210, 255, 0.4);
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #00d2ff, transparent);
+            animation: scan 3s linear infinite;
+            opacity: 0.6;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* TOOLTIP MEJORADO */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 20, 40, 0.95);
+            border: 2px solid rgba(0, 210, 255, 0.5);
+            border-radius: 12px;
+            padding: 12px 16px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            z-index: 1000;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateY(10px);
+        }
+
+        #tooltip.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .tooltip-icon {
+            font-size: 24px;
+        }
+
+        .tooltip-content {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tooltip-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #FFD700;
+        }
+
+        .tooltip-desc {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* CONTROLES MÓVILES MEJORADOS */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            pointer-events: auto;
+        }
+
+        .mobile-controls-container {
+            display: flex;
+            align-items: flex-end;
+            gap: 30px;
+        }
+
+        .d-pad {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .d-pad-middle {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 210, 255, 0.2);
+            border: 2px solid rgba(0, 210, 255, 0.5);
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-btn:active {
+            background: rgba(0, 210, 255, 0.5);
+            transform: scale(0.95);
+        }
+
+        .control-btn.action {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.3) 0%, rgba(255, 165, 0, 0.3) 100%);
+            border-color: rgba(255, 215, 0, 0.6);
+            font-size: 28px;
+            border-radius: 20px;
+        }
+
+        .control-btn.center {
+            background: rgba(255, 255, 255, 0.1);
+            width: 40px;
+            height: 40px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* MODAL Y NOTIFICACIONES */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #modal-3d {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(20px);
+        }
+
+        #modal-content {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f4b 100%);
+            border-radius: 25px;
+            padding: 40px;
+            max-width: 900px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 3px solid;
+            border-image: linear-gradient(135deg, #00d2ff 0%, #FFD700 100%) 1;
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.8);
+            position: relative;
+            animation: modalAppear 0.5s ease;
+        }
+
+        @keyframes modalAppear {
+            from { opacity: 0; transform: scale(0.8) translateY(50px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        #close-modal {
+            position: absolute;
+            top: 20px;
+            right: 25px;
+            font-size: 36px;
+            color: white;
+            cursor: pointer;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        #close-modal:hover {
+            background: rgba(255, 0, 0, 0.3);
+            transform: rotate(90deg);
+        }
+
+        #modal-content h2 {
+            color: #FFD700;
+            font-size: 32px;
+            margin-bottom: 25px;
+            text-align: center;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.3);
+        }
+
+        .nasa-module {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+            border-left: 5px solid #00d2ff;
+            transition: transform 0.3s;
+        }
+
+        .nasa-module:hover {
+            transform: translateX(10px);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .nasa-module h3 {
+            color: #00d2ff;
+            font-size: 20px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nasa-module p {
+            color: rgba(255, 255, 255, 0.9);
+            line-height: 1.7;
+            margin-bottom: 15px;
+        }
+
+        .data-visualization {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            border: 1px solid rgba(0, 210, 255, 0.2);
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .metric-row:last-child { border-bottom: none; }
+
+        .metric-value {
+            color: #00d2ff;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .action-button {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            color: #000;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin-top: 15px;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            box-shadow: 0 5px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .action-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(255, 215, 0, 0.5);
+        }
+
+        #notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: linear-gradient(135deg, rgba(0, 210, 255, 0.95) 0%, rgba(58, 123, 213, 0.95) 100%);
+            color: white;
+            padding: 30px 50px;
+            border-radius: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 1500;
+            transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        #notification.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* LOADING SCREEN */
+        /* ═══════════════════════════════════════════════════════════════ */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #00d2ff;
+        }
+
+        .loader {
+            width: 80px;
+            height: 80px;
+            border: 4px solid rgba(0, 210, 255, 0.3);
+            border-top-color: #00d2ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 30px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* RESPONSIVE */
+        /* ═══════════════════════════════════════════════════════════════ */
+        @media (max-width: 1024px) {
+            #ui-layer {
+                grid-template-columns: 280px 1fr 240px;
+                padding: 15px;
+            }
+
+            .stats-container {
+                gap: 10px;
+            }
+
+            .stat-box {
+                padding: 10px 14px;
+                min-width: auto;
+            }
+
+            .stat-icon {
+                font-size: 20px;
+            }
+
+            .stat-number {
+                font-size: 18px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            #ui-layer {
+                grid-template-areas: 
+                    "hud hud"
+                    "missions missions"
+                    "controls minimap";
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: auto 1fr auto;
+                padding: 10px;
+                gap: 10px;
+            }
+
+            #hud-superior {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px;
+            }
+
+            .hud-title-text h1 {
+                font-size: 18px;
+            }
+
+            .stats-container {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                width: 100%;
+            }
+
+            .stat-box {
+                justify-content: center;
+            }
+
+            #missions-panel {
+                max-height: 200px;
+            }
+
+            #mobile-controls {
+                display: block;
+            }
+
+            #controls-panel {
+                display: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #ui-layer {
+                grid-template-areas: 
+                    "hud"
+                    "missions"
+                    "minimap";
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+            }
+
+            #minimap-wrapper {
+                display: none;
+            }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="loader"></div>
+        <h2>Cargando Metaverso 3D Ipiales...</h2>
+        <p>Inicializando satelites NASA y datos SGC</p>
+    </div>
+
+    <!-- Canvas 3D -->
+    <div id="canvas-container"></div>
+    
+    <!-- UI Layer -->
+        <!-- UI Layer Reorganizada -->
+    <div id="ui-layer">
+
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <!-- ZONA SUPERIOR: HUD PRINCIPAL (Stats en línea horizontal) -->
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <div id="hud-superior">
+            <div class="hud-title">
+                <span class="hud-icon">🦸</span>
+                <div class="hud-title-text">
+                    <h1>SUPER IPJAL 3D</h1>
+                    <span class="hud-subtitle">Detector de Agua Subterránea</span>
+                </div>
+            </div>
+
+            <div class="stats-container">
+                <div class="stat-box" id="stat-box-water">
+                    <div class="stat-icon">💧</div>
+                    <div class="stat-info">
+                        <span class="stat-number" id="stat-water">0</span>
+                        <span class="stat-label">Zonas Agua</span>
+                    </div>
+                </div>
+
+                <div class="stat-box" id="stat-box-satellites">
+                    <div class="stat-icon">🛰️</div>
+                    <div class="stat-info">
+                        <span class="stat-number" id="stat-satellites">0</span>
+                        <span class="stat-label">Satélites</span>
+                    </div>
+                </div>
+
+                <div class="stat-box" id="stat-box-data">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-info">
+                        <span class="stat-number" id="stat-data">0</span>
+                        <span class="stat-label">GB Datos</span>
+                    </div>
+                </div>
+
+                <div class="stat-box progress-box">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-info">
+                        <span class="stat-number" id="stat-progress">0%</span>
+                        <div class="mini-progress-bar">
+                            <div class="mini-progress-fill" id="mini-progress"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <!-- ZONA IZQUIERDA: PANEL DE MISIONES -->
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <div id="missions-panel">
+            <div class="panel-header">
+                <span class="panel-icon">🎯</span>
+                <h2>MISIONES</h2>
+                <div class="progress-badge">
+                    <span id="completed-count">0</span>/6
+                </div>
+            </div>
+
+            <div class="main-progress-container">
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="main-progress"></div>
+                </div>
+                <span class="progress-text" id="progress-text">0% Completado</span>
+            </div>
+
+            <div class="missions-list">
+                <div class="mission-item" id="mission-grace" data-status="pending">
+                    <div class="mission-status"></div>
+                    <div class="mission-icon">🛰️</div>
+                    <div class="mission-info">
+                        <span class="mission-name">Centro GRACE-FO</span>
+                        <span class="mission-desc">Gravimetría Satelital</span>
+                    </div>
+                </div>
+
+                <div class="mission-item" id="mission-smap" data-status="pending">
+                    <div class="mission-status"></div>
+                    <div class="mission-icon">🌱</div>
+                    <div class="mission-info">
+                        <span class="mission-name">Estación SMAP</span>
+                        <span class="mission-desc">Humedad del Suelo</span>
+                    </div>
+                </div>
+
+                <div class="mission-item" id="mission-landsat" data-status="pending">
+                    <div class="mission-status"></div>
+                    <div class="mission-icon">📡</div>
+                    <div class="mission-info">
+                        <span class="mission-name">Torre Landsat</span>
+                        <span class="mission-desc">Imágenes Multiespectrales</span>
+                    </div>
+                </div>
+
+                <div class="mission-item" id="mission-sgc" data-status="pending">
+                    <div class="mission-status"></div>
+                    <div class="mission-icon">🏛️</div>
+                    <div class="mission-info">
+                        <span class="mission-name">Centro SGC Colombia</span>
+                        <span class="mission-desc">Mapa Nacional de Agua</span>
+                    </div>
+                </div>
+
+                <div class="mission-item" id="mission-gpm" data-status="pending">
+                    <div class="mission-status"></div>
+                    <div class="mission-icon">🌧️</div>
+                    <div class="mission-info">
+                        <span class="mission-name">Observatorio GPM</span>
+                        <span class="mission-desc">Precipitación Global</span>
+                    </div>
+                </div>
+
+                <div class="mission-item" id="mission-alcaldia" data-status="pending">
+                    <div class="mission-status"></div>
+                    <div class="mission-icon">🏢</div>
+                    <div class="mission-info">
+                        <span class="mission-name">Alcaldía de Ipiales</span>
+                        <span class="mission-desc">Gestión Integral del Agua</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <!-- ZONA INFERIOR IZQUIERDA: CONTROLES -->
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <div id="controls-panel">
+            <div class="panel-header compact">
+                <span class="panel-icon">🎮</span>
+                <span>CONTROLES</span>
+            </div>
+            <div class="controls-grid">
+                <div class="control-item">
+                    <kbd>WASD</kbd>
+                    <span>Moverse</span>
+                </div>
+                <div class="control-item">
+                    <kbd>🖱️</kbd>
+                    <span>Rotar cámara</span>
+                </div>
+                <div class="control-item">
+                    <kbd>CLICK</kbd>
+                    <span>Entrar edificios</span>
+                </div>
+                <div class="control-item">
+                    <kbd>SPACE</kbd>
+                    <span>Saltar</span>
+                </div>
+                <div class="control-item">
+                    <kbd>SCROLL</kbd>
+                    <span>Zoom</span>
+                </div>
+            </div>
+            <div class="tip-box">
+                <span class="tip-icon">💡</span>
+                <span>Acércate a los edificios coloridos para interactuar</span>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <!-- ZONA INFERIOR DERECHA: MINIMAPA -->
+        <!-- ═══════════════════════════════════════════════════════════════ -->
+        <div id="minimap-wrapper">
+            <div class="minimap-header">
+                <span>🗺️ RADAR</span>
+                <div class="legend">
+                    <span class="legend-item"><span class="dot gold"></span>Tú</span>
+                    <span class="legend-item"><span class="dot blue"></span>Edificios</span>
+                    <span class="legend-item"><span class="dot cyan"></span>Agua</span>
+                </div>
+            </div>
+            <div id="minimap-container">
+                <canvas id="minimap-canvas" width="250" height="250"></canvas>
+                <div class="scan-line"></div>
+            </div>
+        </div>
+
+        <!-- Tooltip mejorado -->
+        <div id="tooltip">
+            <div class="tooltip-icon"></div>
+            <div class="tooltip-content">
+                <span class="tooltip-title"></span>
+                <span class="tooltip-desc"></span>
+            </div>
+        </div>
+
+        <!-- Controles Móviles Mejorados -->
+        <div id="mobile-controls">
+            <div class="mobile-controls-container">
+                <div class="d-pad">
+                    <button class="control-btn up" onclick="movePlayer(0, -2)">▲</button>
+                    <div class="d-pad-middle">
+                        <button class="control-btn left" onclick="movePlayer(-2, 0)">◀</button>
+                        <button class="control-btn center" disabled>●</button>
+                        <button class="control-btn right" onclick="movePlayer(2, 0)">▶</button>
+                    </div>
+                    <button class="control-btn down" onclick="movePlayer(0, 2)">▼</button>
+                </div>
+                <button class="control-btn action" onclick="jump()">⤴️ SALTAR</button>
+            </div>
+        </div>
+    </div>
+    <!-- Modal -->
+    <div id="modal-3d">
+        <div id="modal-content">
+            <span id="close-modal" onclick="closeModal()">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+    
+    <!-- Notificacion -->
+    <div id="notification"></div>
+
+    <script>
+        // Estado global del juego
+        const gameState = {
+            player: { x: 0, z: 0, y: 0, rotation: 0 },
+            stats: {
+                waterZones: 0,
+                satellitesUsed: 0,
+                dataCollected: 0,
+                missionsCompleted: new Set()
+            },
+            missions: {
+                grace: false,
+                smap: false,
+                landsat: false,
+                sgc: false,
+                gpm: false,
+                alcaldia: false
+            },
+            buildings: []
+        };
+
+        // Variables Three.js
+        let scene, camera, renderer, controls;
+        let playerMesh, playerLight;
+        let raycaster, mouse;
+        let clock;
+        let cars = [];
+        let pedestrians = [];
+        let waterParticles = [];
+        let mixer;
+
+        // Inicializacion
+        function init() {
+            try {
+                console.log("Iniciando Three.js...");
+                
+                // Escena
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 50, 300);
+
+                // Camara
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 60, 80);
+
+                // Renderer
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+                // Controles
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+                controls.maxPolarAngle = Math.PI / 2.2;
+                controls.minDistance = 20;
+                controls.maxDistance = 150;
+
+                // Raycaster para interaccion
+                raycaster = new THREE.Raycaster();
+                mouse = new THREE.Vector2();
+
+                // Reloj para animaciones
+                clock = new THREE.Clock();
+
+                // Iluminacion
+                setupLighting();
+
+                // Crear mundo
+                createGround();
+                createStreets();
+                createParquePola();
+                createBuildings();
+                createPlayer();
+                createTraffic();
+                createPedestrians();
+                createWaterZones();
+                createDecorations();
+
+                // Event listeners
+                setupEventListeners();
+
+                // Ocultar loading
+                setTimeout(() => {
+                    document.getElementById('loading').style.display = 'none';
+                }, 1000);
+
+                // Animacion
+                animate();
+                
+                console.log("Inicializacion completada");
+            } catch (error) {
+                console.error("Error en init:", error);
+                document.getElementById('loading').innerHTML = `
+                    <h2 style="color: #ff4444;">Error al cargar</h2>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+
+        function setupLighting() {
+            // Luz ambiental
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            // Luz direccional (sol)
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(100, 200, 100);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -200;
+            dirLight.shadow.camera.right = 200;
+            dirLight.shadow.camera.top = 200;
+            dirLight.shadow.camera.bottom = -200;
+            dirLight.shadow.camera.far = 500;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+        }
+
+        function createGround() {
+            // Terreno base
+            const geometry = new THREE.PlaneGeometry(400, 400);
+            const material = new THREE.MeshLambertMaterial({ 
+                color: 0x4a7c59,
+                side: THREE.DoubleSide
+            });
+            const ground = new THREE.Mesh(geometry, material);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Cuadricula de referencia
+            const gridHelper = new THREE.GridHelper(400, 40, 0x2d5016, 0x3d6020);
+            gridHelper.position.y = 0.1;
+            scene.add(gridHelper);
+        }
+
+        function createStreets() {
+            const streetMaterial = new THREE.MeshLambertMaterial({ color: 0x555555 });
+            const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+
+            // Calles horizontales
+            for (let z = -150; z <= 150; z += 100) {
+                const street = new THREE.Mesh(new THREE.PlaneGeometry(400, 20), streetMaterial);
+                street.rotation.x = -Math.PI / 2;
+                street.position.set(0, 0.2, z);
+                street.receiveShadow = true;
+                scene.add(street);
+
+                // Lineas divisorias
+                for (let x = -190; x < 200; x += 40) {
+                    const line = new THREE.Mesh(new THREE.PlaneGeometry(20, 1), lineMaterial);
+                    line.rotation.x = -Math.PI / 2;
+                    line.position.set(x, 0.3, z);
+                    scene.add(line);
+                }
+            }
+
+            // Calles verticales
+            for (let x = -150; x <= 150; x += 100) {
+                const street = new THREE.Mesh(new THREE.PlaneGeometry(20, 400), streetMaterial);
+                street.rotation.x = -Math.PI / 2;
+                street.position.set(x, 0.2, 0);
+                street.receiveShadow = true;
+                scene.add(street);
+            }
+        }
+
+        function createParquePola() {
+            // Base circular del parque
+            const geometry = new THREE.CircleGeometry(40, 32);
+            const material = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+            const park = new THREE.Mesh(geometry, material);
+            park.rotation.x = -Math.PI / 2;
+            park.position.set(0, 0.3, 0);
+            park.receiveShadow = true;
+            scene.add(park);
+
+            // Cerco del parque
+            const fenceGeometry = new THREE.RingGeometry(38, 40, 32);
+            const fenceMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const fence = new THREE.Mesh(fenceGeometry, fenceMaterial);
+            fence.rotation.x = -Math.PI / 2;
+            fence.position.set(0, 0.35, 0);
+            scene.add(fence);
+
+            // Arboles
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const radius = 25 + Math.random() * 10;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                createTree(x, z);
+            }
+
+            // Kiosco central
+            createKiosco(0, 0);
+
+            // Letrero 3D "LA POLA"
+            createFloatingText("LA POLA", 0, 15, 0, 0xFFD700);
+        }
+
+        function createTree(x, z) {
+            // Tronco
+            const trunkGeo = new THREE.CylinderGeometry(0.5, 0.8, 4, 8);
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.set(x, 2, z);
+            trunk.castShadow = true;
+            scene.add(trunk);
+
+            // Copa
+            const leavesGeo = new THREE.ConeGeometry(3, 8, 8);
+            const leavesMat = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+            const leaves = new THREE.Mesh(leavesGeo, leavesMat);
+            leaves.position.set(x, 7, z);
+            leaves.castShadow = true;
+            scene.add(leaves);
+        }
+
+        function createKiosco(x, z) {
+            // Base
+            const base = new THREE.Mesh(
+                new THREE.CylinderGeometry(8, 8, 1, 8),
+                new THREE.MeshLambertMaterial({ color: 0x8B4513 })
+            );
+            base.position.set(x, 0.5, z);
+            base.castShadow = true;
+            scene.add(base);
+
+            // Columnas
+            for (let i = 0; i < 6; i++) {
+                const angle = (i / 6) * Math.PI * 2;
+                const colX = x + Math.cos(angle) * 6;
+                const colZ = z + Math.sin(angle) * 6;
+                const column = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.3, 0.3, 8, 8),
+                    new THREE.MeshLambertMaterial({ color: 0xFFFFFF })
+                );
+                column.position.set(colX, 4.5, colZ);
+                column.castShadow = true;
+                scene.add(column);
+            }
+
+            // Techo
+            const roof = new THREE.Mesh(
+                new THREE.ConeGeometry(9, 4, 8),
+                new THREE.MeshLambertMaterial({ color: 0x8B0000 })
+            );
+            roof.position.set(x, 10, z);
+            roof.castShadow = true;
+            scene.add(roof);
+        }
+
+        function createBuildings() {
+            // 1. Centro GRACE-FO (Norte-Oeste)
+            createNASABuilding(-120, -120, "GRACE-FO", "grace", 0xff6b6b, "???");
+
+            // 2. Estacion SMAP (Norte)
+            createNASABuilding(0, -120, "SMAP", "smap", 0x4ecdc4, "??");
+
+            // 3. Torre Landsat (Norte-Este)
+            createNASABuilding(120, -120, "LANDSAT", "landsat", 0x45b7d1, "??");
+
+            // 4. Centro SGC Colombia (Este) - NUEVO
+            createSGCBuilding(120, 0);
+
+            // 5. Observatorio GPM (Sur-Este)
+            createNASABuilding(120, 120, "GPM", "gpm", 0x96ceb4, "???");
+
+            // 6. Alcaldia de Ipiales (Sur)
+            createGovernmentBuilding(0, 120);
+
+            // 7. Acueducto Municipal (Sur-Oeste)
+            createWaterBuilding(-120, 120);
+
+            // 8. Centro MODIS (Oeste)
+            createNASABuilding(-120, 0, "MODIS", "modis", 0xdDA0dd, "??");
+        }
+
+        function createNASABuilding(x, z, name, type, color, emoji) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            // Base
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(25, 20, 25),
+                new THREE.MeshLambertMaterial({ color: color })
+            );
+            base.position.y = 10;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            group.add(base);
+
+            // Antena/satelite en el techo
+            const antenna = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.5, 0.5, 8, 8),
+                new THREE.MeshLambertMaterial({ color: 0x888888 })
+            );
+            antenna.position.y = 24;
+            group.add(antenna);
+
+            const dish = new THREE.Mesh(
+                new THREE.ConeGeometry(4, 2, 16, 1, true),
+                new THREE.MeshLambertMaterial({ color: 0xFFFFFF, side: THREE.DoubleSide })
+            );
+            dish.position.y = 28;
+            dish.rotation.x = Math.PI;
+            group.add(dish);
+
+            // Letrero
+            createFloatingText(name, x, 35, z, 0xFFFFFF);
+
+            // Datos del edificio
+            group.userData = { 
+                type: type, 
+                name: name, 
+                emoji: emoji,
+                isBuilding: true 
+            };
+            
+            scene.add(group);
+            gameState.buildings.push(group);
+        }
+
+        function createSGCBuilding(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            // Edificio principal (estilo institucional colombiano)
+            const mainBuilding = new THREE.Mesh(
+                new THREE.BoxGeometry(30, 25, 20),
+                new THREE.MeshLambertMaterial({ color: 0x1e3a8a }) // Azul institucional
+            );
+            mainBuilding.position.y = 12.5;
+            mainBuilding.castShadow = true;
+            group.add(mainBuilding);
+
+            // Torre de cristal (centro de datos)
+            const tower = new THREE.Mesh(
+                new THREE.BoxGeometry(15, 35, 15),
+                new THREE.MeshPhongMaterial({ 
+                    color: 0x3b82f6,
+                    transparent: true,
+                    opacity: 0.8,
+                    shininess: 100
+                })
+            );
+            tower.position.y = 17.5;
+            tower.castShadow = true;
+            group.add(tower);
+
+            // Logo SGC (representado como circulo dorado)
+            const logo = new THREE.Mesh(
+                new THREE.CylinderGeometry(5, 5, 1, 32),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            logo.position.set(0, 26, 11);
+            group.add(logo);
+
+            // Escudo Colombia (simplificado)
+            const shield = new THREE.Mesh(
+                new THREE.BoxGeometry(8, 10, 1),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            shield.position.set(0, 15, 10.5);
+            group.add(shield);
+
+            // Letrero
+            createFloatingText("SGC COLOMBIA", x, 40, z, 0xFFD700);
+
+            group.userData = { 
+                type: "sgc", 
+                name: "Centro SGC - Agua Subterranea", 
+                emoji: "???",
+                isBuilding: true 
+            };
+
+            scene.add(group);
+            gameState.buildings.push(group);
+        }
+
+        function createGovernmentBuilding(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            // Edificio de gobierno
+            const building = new THREE.Mesh(
+                new THREE.BoxGeometry(30, 22, 25),
+                new THREE.MeshLambertMaterial({ color: 0xf5f5dc })
+            );
+            building.position.y = 11;
+            building.castShadow = true;
+            group.add(building);
+
+            // Columnas frontales
+            for (let i = -10; i <= 10; i += 6.66) {
+                const column = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1, 1, 22, 8),
+                    new THREE.MeshLambertMaterial({ color: 0xffffff })
+                );
+                column.position.set(i, 11, 13);
+                group.add(column);
+            }
+
+            // Bandera
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.2, 0.2, 15, 8),
+                new THREE.MeshLambertMaterial({ color: 0x888888 })
+            );
+            pole.position.set(12, 7.5, 13);
+            group.add(pole);
+
+            const flag = new THREE.Mesh(
+                new THREE.BoxGeometry(6, 4, 0.2),
+                new THREE.MeshLambertMaterial({ color: 0xffd700 })
+            );
+            flag.position.set(15, 13, 13);
+            group.add(flag);
+
+            createFloatingText("ALCALDIA", x, 28, z, 0xFFFFFF);
+
+            group.userData = { 
+                type: "alcaldia", 
+                name: "Alcaldia de Ipiales", 
+                emoji: "???",
+                isBuilding: true 
+            };
+
+            scene.add(group);
+            gameState.buildings.push(group);
+        }
+
+        function createWaterBuilding(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            // Tanque de agua
+            const tank = new THREE.Mesh(
+                new THREE.CylinderGeometry(12, 12, 20, 16),
+                new THREE.MeshLambertMaterial({ color: 0x00d2ff })
+            );
+            tank.position.y = 10;
+            tank.castShadow = true;
+            group.add(tank);
+
+            // Tubo central
+            const pipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(2, 2, 25, 8),
+                new THREE.MeshLambertMaterial({ color: 0x888888 })
+            );
+            pipe.position.y = 12.5;
+            group.add(pipe);
+
+            createFloatingText("ACUEDUCTO", x, 25, z, 0xFFFFFF);
+
+            group.userData = { 
+                type: "acueducto", 
+                name: "Acueducto Municipal", 
+                emoji: "??",
+                isBuilding: true 
+            };
+
+            scene.add(group);
+            gameState.buildings.push(group);
+        }
+
+        function createFloatingText(text, x, y, z, color) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 512;
+            canvas.height = 128;
+            
+            context.font = 'bold 60px Arial';
+            context.fillStyle = '#' + color.toString(16).padStart(6, '0');
+            context.textAlign = 'center';
+            context.shadowColor = 'rgba(0,0,0,0.8)';
+            context.shadowBlur = 10;
+            context.fillText(text, 256, 80);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.position.set(x, y, z);
+            sprite.scale.set(30, 7.5, 1);
+            scene.add(sprite);
+        }
+
+        function createPlayer() {
+            // Grupo del jugador
+            playerMesh = new THREE.Group();
+            playerMesh.position.set(0, 0, 0);
+
+            // Cuerpo (Super Ipial) - REEMPLAZADO: CylinderGeometry + SphereGeometry en lugar de CapsuleGeometry
+            const bodyGroup = new THREE.Group();
+            
+            // Cilindro central (cuerpo)
+            const bodyCylinder = new THREE.Mesh(
+                new THREE.CylinderGeometry(2, 2, 6, 8),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            bodyCylinder.position.y = 5;
+            bodyCylinder.castShadow = true;
+            bodyGroup.add(bodyCylinder);
+            
+            // Esfera superior (hombro/cabeza)
+            const topSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(2, 8, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            topSphere.position.y = 8;
+            bodyGroup.add(topSphere);
+            
+            // Esfera inferior (base)
+            const bottomSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(2, 8, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            bottomSphere.position.y = 2;
+            bodyGroup.add(bottomSphere);
+            
+            playerMesh.add(bodyGroup);
+
+            // Capa
+            const cape = new THREE.Mesh(
+                new THREE.BoxGeometry(4, 6, 0.5),
+                new THREE.MeshLambertMaterial({ color: 0xFF6347 })
+            );
+            cape.position.set(0, 5, 2.5);
+            playerMesh.add(cape);
+
+            // Emblema en el pecho
+            const emblem = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.5, 1.5, 0.5, 6),
+                new THREE.MeshLambertMaterial({ color: 0x00d2ff })
+            );
+            emblem.rotation.x = Math.PI / 2;
+            emblem.position.set(0, 6, 2);
+            playerMesh.add(emblem);
+
+            // Aura luminosa
+            playerLight = new THREE.PointLight(0xFFD700, 1, 20);
+            playerLight.position.y = 5;
+            playerMesh.add(playerLight);
+
+            scene.add(playerMesh);
+        }
+
+        function createTraffic() {
+            // Crear carros en las calles
+            const carColors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xffffff, 0x000000];
+            
+            for (let i = 0; i < 12; i++) {
+                const car = new THREE.Group();
+                
+                // Carroceria
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(4, 2, 8),
+                    new THREE.MeshLambertMaterial({ color: carColors[Math.floor(Math.random() * carColors.length)] })
+                );
+                body.position.y = 1.5;
+                body.castShadow = true;
+                car.add(body);
+
+                // Techo
+                const roof = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.5, 1.5, 4),
+                    new THREE.MeshLambertMaterial({ color: 0x333333 })
+                );
+                roof.position.y = 3;
+                car.add(roof);
+
+                // Ruedas
+                [-2, 2].forEach(x => {
+                    [-2.5, 2.5].forEach(z => {
+                        const wheel = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.8, 0.8, 0.5, 8),
+                            new THREE.MeshLambertMaterial({ color: 0x000000 })
+                        );
+                        wheel.rotation.z = Math.PI / 2;
+                        wheel.position.set(x, 0.8, z);
+                        car.add(wheel);
+                    });
+                });
+
+                // Posicion inicial aleatoria en calles
+                const street = Math.floor(Math.random() * 4);
+                const direction = Math.random() > 0.5 ? 1 : -1;
+                
+                if (street < 2) {
+                    // Calles horizontales
+                    car.position.set(
+                        (Math.random() - 0.5) * 300,
+                        0,
+                        [-150, -50, 50, 150][Math.floor(Math.random() * 4)]
+                    );
+                    car.userData = { 
+                        velocity: new THREE.Vector3(direction * (0.5 + Math.random() * 0.5), 0, 0),
+                        axis: 'x'
+                    };
+                } else {
+                    // Calles verticales
+                    car.position.set(
+                        [-150, -50, 50, 150][Math.floor(Math.random() * 4)],
+                        0,
+                        (Math.random() - 0.5) * 300
+                    );
+                    car.userData = { 
+                        velocity: new THREE.Vector3(0, 0, direction * (0.5 + Math.random() * 0.5)),
+                        axis: 'z'
+                    };
+                }
+
+                scene.add(car);
+                cars.push(car);
+            }
+        }
+
+        function createPedestrians() {
+            for (let i = 0; i < 20; i++) {
+                const pedestrian = new THREE.Group();
+                
+                // Cuerpo - REEMPLAZADO: CylinderGeometry + SphereGeometry en lugar de CapsuleGeometry
+                const bodyGroup = new THREE.Group();
+                
+                // Cilindro central
+                const bodyCylinder = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.8, 0.8, 2.5, 8),
+                    new THREE.MeshLambertMaterial({ 
+                        color: new THREE.Color().setHSL(Math.random(), 0.7, 0.5) 
+                    })
+                );
+                bodyCylinder.position.y = 1.25;
+                bodyCylinder.castShadow = true;
+                bodyGroup.add(bodyCylinder);
+                
+                // Esfera superior
+                const topSphere = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.8, 8, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+                    bodyCylinder.material
+                );
+                topSphere.position.y = 2.5;
+                bodyGroup.add(topSphere);
+                
+                // Esfera inferior
+                const bottomSphere = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.8, 8, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+                    bodyCylinder.material
+                );
+                bottomSphere.position.y = 0;
+                bodyGroup.add(bottomSphere);
+                
+                pedestrian.add(bodyGroup);
+
+                // Posicion aleatoria
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 20 + Math.random() * 150;
+                pedestrian.position.set(
+                    Math.cos(angle) * radius,
+                    0,
+                    Math.sin(angle) * radius
+                );
+
+                // Destino aleatorio
+                pedestrian.userData = {
+                    target: new THREE.Vector3(
+                        (Math.random() - 0.5) * 300,
+                        0,
+                        (Math.random() - 0.5) * 300
+                    ),
+                    speed: 0.1 + Math.random() * 0.1
+                };
+
+                scene.add(pedestrian);
+                pedestrians.push(pedestrian);
+            }
+        }
+
+        function createWaterZones() {
+            // Zonas de agua subterranea detectables
+            const zones = [
+                { x: -80, z: -80, intensity: 0.9 },
+                { x: 80, z: 80, intensity: 0.8 },
+                { x: -100, z: 100, intensity: 0.7 },
+                { x: 100, z: -100, intensity: 0.85 }
+            ];
+
+            zones.forEach((zone, idx) => {
+                // Anillo visual
+                const geometry = new THREE.RingGeometry(8, 12, 32);
+                const material = new THREE.MeshBasicMaterial({ 
+                    color: 0x00d2ff,
+                    transparent: true,
+                    opacity: 0.6,
+                    side: THREE.DoubleSide
+                });
+                const ring = new THREE.Mesh(geometry, material);
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.set(zone.x, 0.5, zone.z);
+                scene.add(ring);
+
+                // Columna de luz
+                const light = new THREE.PointLight(0x00d2ff, 0.5, 30);
+                light.position.set(zone.x, 10, zone.z);
+                scene.add(light);
+
+                // Particulas flotantes
+                for (let i = 0; i < 20; i++) {
+                    const particle = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.3, 8, 8),
+                        new THREE.MeshBasicMaterial({ color: 0x00d2ff })
+                    );
+                    particle.position.set(
+                        zone.x + (Math.random() - 0.5) * 15,
+                        1 + Math.random() * 10,
+                        zone.z + (Math.random() - 0.5) * 15
+                    );
+                    particle.userData = {
+                        baseY: particle.position.y,
+                        speed: 0.02 + Math.random() * 0.03,
+                        offset: Math.random() * Math.PI * 2
+                    };
+                    scene.add(particle);
+                    waterParticles.push(particle);
+                }
+
+                // Colisionador invisible para deteccion
+                const detector = new THREE.Mesh(
+                    new THREE.CylinderGeometry(15, 15, 20, 8),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                detector.position.set(zone.x, 10, zone.z);
+                detector.userData = { isWaterZone: true, id: idx };
+                scene.add(detector);
+            });
+        }
+
+        function createDecorations() {
+            // Nubes decorativas
+            for (let i = 0; i < 10; i++) {
+                const cloud = new THREE.Group();
+                
+                for (let j = 0; j < 5; j++) {
+                    const puff = new THREE.Mesh(
+                        new THREE.SphereGeometry(5 + Math.random() * 3, 8, 8),
+                        new THREE.MeshLambertMaterial({ 
+                            color: 0xffffff,
+                            transparent: true,
+                            opacity: 0.8
+                        })
+                    );
+                    puff.position.set(
+                        (Math.random() - 0.5) * 15,
+                        (Math.random() - 0.5) * 5,
+                        (Math.random() - 0.5) * 10
+                    );
+                    cloud.add(puff);
+                }
+
+                cloud.position.set(
+                    (Math.random() - 0.5) * 400,
+                    60 + Math.random() * 40,
+                    (Math.random() - 0.5) * 400
+                );
+                
+                cloud.userData = {
+                    speed: 0.05 + Math.random() * 0.05
+                };
+                
+                scene.add(cloud);
+            }
+        }
+
+        function setupEventListeners() {
+            // Teclado
+            const keys = {};
+            document.addEventListener('keydown', (e) => {
+                keys[e.key.toLowerCase()] = true;
+                
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    jump();
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+            });
+
+            // Movimiento continuo
+            document.addEventListener('keydown', (e) => {
+                const speed = 2;
+                switch(e.key) {
+                    case 'ArrowUp':
+                    case 'w':
+                        movePlayer(0, -speed);
+                        break;
+                    case 'ArrowDown':
+                    case 's':
+                        movePlayer(0, speed);
+                        break;
+                    case 'ArrowLeft':
+                    case 'a':
+                        movePlayer(-speed, 0);
+                        break;
+                    case 'ArrowRight':
+                    case 'd':
+                        movePlayer(speed, 0);
+                        break;
+                }
+            });
+
+            // Mouse
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('click', onMouseClick);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function movePlayer(dx, dz) {
+            gameState.player.x += dx;
+            gameState.player.z += dz;
+            
+            // Limites del mundo
+            gameState.player.x = Math.max(-190, Math.min(190, gameState.player.x));
+            gameState.player.z = Math.max(-190, Math.min(190, gameState.player.z));
+
+            // Rotacion suave hacia la direccion
+            if (dx !== 0 || dz !== 0) {
+                const targetRotation = Math.atan2(dx, dz);
+                playerMesh.rotation.y = targetRotation;
+            }
+
+            // Actualizar posicion
+            playerMesh.position.x = gameState.player.x;
+            playerMesh.position.z = gameState.player.z;
+
+            // Animacion de caminata
+            const time = Date.now() * 0.01;
+            playerMesh.position.y = Math.abs(Math.sin(time)) * 0.5;
+
+            // Actualizar camara para seguir al jugador
+            const offset = new THREE.Vector3(0, 40, 60);
+            offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), playerMesh.rotation.y);
+            camera.position.x = playerMesh.position.x + offset.x;
+            camera.position.z = playerMesh.position.z + offset.z;
+            camera.lookAt(playerMesh.position);
+            controls.target.copy(playerMesh.position);
+
+            checkWaterZoneCollision();
+            updateMinimap();
+        }
+
+        function jump() {
+            if (playerMesh.position.y < 1) {
+                const jumpHeight = 10;
+                const duration = 500;
+                const start = Date.now();
+                
+                const animateJump = () => {
+                    const elapsed = Date.now() - start;
+                    const progress = elapsed / duration;
+                    
+                    if (progress < 1) {
+                        playerMesh.position.y = Math.sin(progress * Math.PI) * jumpHeight;
+                        requestAnimationFrame(animateJump);
+                    } else {
+                        playerMesh.position.y = 0;
+                    }
+                };
+                animateJump();
+            }
+        }
+
+        function checkWaterZoneCollision() {
+            // Verificar colision con zonas de agua
+            const playerPos = playerMesh.position;
+            
+            scene.traverse((object) => {
+                if (object.userData.isWaterZone) {
+                    const distance = playerPos.distanceTo(object.position);
+                    if (distance < 15 && !gameState.stats.missionsCompleted.has('water_' + object.userData.id)) {
+                        gameState.stats.missionsCompleted.add('water_' + object.userData.id);
+                        gameState.stats.waterZones++;
+                        updateStats();
+                        showNotification("?? ¢®Zona de agua descubierta!");
+                        createDiscoveryEffect(object.position);
+                    }
+                }
+            });
+        }
+
+        function createDiscoveryEffect(position) {
+            // Efecto de particulas al descubrir agua
+            for (let i = 0; i < 30; i++) {
+                const particle = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.5, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0x00d2ff })
+                );
+                particle.position.copy(position);
+                particle.position.y += 5;
+                
+                const velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.5,
+                    Math.random() * 0.8,
+                    (Math.random() - 0.5) * 0.5
+                );
+                
+                scene.add(particle);
+                
+                const animate = () => {
+                    particle.position.add(velocity);
+                    velocity.y -= 0.02;
+                    particle.scale.multiplyScalar(0.98);
+                    
+                    if (particle.scale.x > 0.1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        scene.remove(particle);
+                    }
+                };
+                animate();
+            }
+        }
+
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            // Raycasting para tooltip
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            
+            const tooltip = document.getElementById('tooltip');
+            let found = false;
+
+            for (let intersect of intersects) {
+                let obj = intersect.object;
+                while (obj.parent && !obj.userData.isBuilding) {
+                    obj = obj.parent;
+                }
+                
+                if (obj.userData.isBuilding) {
+                    tooltip.textContent = `${obj.userData.emoji} ${obj.userData.name}`;
+                    tooltip.style.left = event.clientX + 15 + 'px';
+                    tooltip.style.top = event.clientY + 15 + 'px';
+                    tooltip.classList.add('visible');
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                tooltip.classList.remove('visible');
+            }
+        }
+
+        function onMouseClick(event) {
+            // Prevenir clic si es en UI
+            if (event.target.closest('#ui-layer')) return;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+
+            for (let intersect of intersects) {
+                let obj = intersect.object;
+                while (obj.parent && !obj.userData.isBuilding) {
+                    obj = obj.parent;
+                }
+                
+                if (obj.userData.isBuilding) {
+                    openBuildingModal(obj.userData);
+                    break;
+                }
+            }
+        }
+
+        function openBuildingModal(data) {
+            const modal = document.getElementById('modal-3d');
+            const body = document.getElementById('modal-body');
+            
+            // Marcar mision completada
+            if (gameState.missions.hasOwnProperty(data.type) && !gameState.missions[data.type]) {
+                gameState.missions[data.type] = true;
+                gameState.stats.satellitesUsed++;
+                gameState.stats.dataCollected += Math.floor(Math.random() * 100) + 50;
+                updateMissions();
+                updateStats();
+            }
+
+            let content = `
+                <h2>${data.emoji} ${data.name}</h2>
+            `;
+
+            switch(data.type) {
+                case 'grace':
+                    content += `
+                        <div class="nasa-module">
+                            <h3>??? Gravimetria por Satelite</h3>
+                            <p>La mision GRACE-FO (Gravity Recovery and Climate Experiment Follow-On) mide las variaciones en el campo gravitacional terrestre causadas por cambios en la distribucion del agua.</p>
+                            
+                            <div class="data-visualization">
+                                <div class="metric-row">
+                                    <span>Resolucion espacial:</span>
+                                    <span class="metric-value">300 km</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Precision gravitacional:</span>
+                                    <span class="metric-value">0.01 mm</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Cobertura temporal:</span>
+                                    <span class="metric-value">2002-2024</span>
+                                </div>
+                            </div>
+                            
+                            <p><strong>Datos para Ipiales:</strong> Se detecta una tendencia decreciente de -2.3 cm/ano en el almacenamiento de agua subterranea en la cuenca del Guaitara.</p>
+                            <a href="https://grace.jpl.nasa.gov/data/get-data/" target="_blank" class="action-button">Descargar Datos GRACE</a>
+                        </div>
+                    `;
+                    break;
+                    
+                case 'sgc':
+                    content += `
+                        <div class="nasa-module" style="border-left-color: #FFD700;">
+                            <h3>??? Servicio Geologico Colombiano</h3>
+                            <p>El SGC mantiene el Mapa Nacional de Agua Subterranea que integra informacion de pozos, aforos, calidad de agua y modelos hidrogeologicos de Colombia.</p>
+                            
+                            <div class="data-visualization">
+                                <div class="metric-row">
+                                    <span>Pozos monitoreados:</span>
+                                    <span class="metric-value">3,240</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Acuiferos cartografiados:</span>
+                                    <span class="metric-value">127</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Cobertura nacional:</span>
+                                    <span class="metric-value">100%</span>
+                                </div>
+                            </div>
+                            
+                            <p><strong>Zona Ipiales:</strong> El acuifero Ipiales-Potosi es clasificado como estrategico con recursos estimados de 45 Mm©ø/ano. Principalmente recargado por precipitacion en paramos.</p>
+                            
+                            <div style="background: rgba(255,215,0,0.1); padding: 15px; border-radius: 10px; margin: 20px 0; border: 1px solid #FFD700;">
+                                <h4 style="color: #FFD700; margin-bottom: 10px;">?? Mapa de Agua Subterranea - Narino</h4>
+                                <p style="font-size: 14px;">Accede al visor geografico del SGC con informacion detallada de acuiferos, pozos y zonas de recarga en el departamento de Narino.</p>
+                            </div>
+                            
+                            <a href="https://www2.sgc.gov.co/MGC/Paginas/mapa-nacional-de-agua-subterranea.aspx" target="_blank" class="action-button" style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); color: white;">
+                                ??? Abrir Mapa SGC Colombia
+                            </a>
+                        </div>
+                        
+                        <div class="nasa-module">
+                            <h3>?? Estudios Hidrogeologicos Ipiales</h3>
+                            <p>Documentos tecnicos disponibles:</p>
+                            <ul style="margin-left: 20px; line-height: 2;">
+                                <li>Inventario de fuentes de agua - Municipio de Ipiales (2022)</li>
+                                <li>Modelo hidrogeologico conceptual del valle de Ipiales</li>
+                                <li>Estudio de vulnerabilidad de acuiferos</li>
+                                <li>Monitoreo de niveles piezometricos 2015-2024</li>
+                            </ul>
+                            <a href="https://www2.sgc.gov.co/Proyectos/AguasSubterraneas/Paginas/default.aspx" target="_blank" class="action-button">Biblioteca Hidrogeologica</a>
+                        </div>
+                    `;
+                    break;
+                    
+                case 'smap':
+                    content += `
+                        <div class="nasa-module">
+                            <h3>?? Humedad del Suelo</h3>
+                            <p>SMAP (Soil Moisture Active Passive) proporciona mediciones globales de humedad del suelo con aplicaciones criticas para la agricultura y gestion hidrica.</p>
+                            
+                            <div class="data-visualization">
+                                <div class="metric-row">
+                                    <span>Resolucion:</span>
+                                    <span class="metric-value">36 km</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Profundidad:</span>
+                                    <span class="metric-value">5 cm</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Revisitas:</span>
+                                    <span class="metric-value">2-3 dias</span>
+                                </div>
+                            </div>
+                            
+                            <p><strong>Estado actual Ipiales:</strong> Humedad del suelo al 28% (por debajo del promedio historico del 35%).</p>
+                            <a href="https://smap.jpl.nasa.gov/data/" target="_blank" class="action-button">Datos SMAP</a>
+                        </div>
+                    `;
+                    break;
+                    
+                case 'landsat':
+                    content += `
+                        <div class="nasa-module">
+                            <h3>?? Serie Landsat</h3>
+                            <p>Archivo continuo de imagenes de la Tierra desde 1972. Landsat 8 y 9 proporcionan datos multiespectrales para monitorear cuerpos de agua y cambios en cobertura vegetal.</p>
+                            
+                            <div class="data-visualization">
+                                <div class="metric-row">
+                                    <span>Resolucion espacial:</span>
+                                    <span class="metric-value">30 m</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Bandas espectrales:</span>
+                                    <span class="metric-value">11</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Archivo historico:</span>
+                                    <span class="metric-value">50+ anos</span>
+                                </div>
+                            </div>
+                            
+                            <a href="https://earthexplorer.usgs.gov/" target="_blank" class="action-button">Earth Explorer</a>
+                        </div>
+                    `;
+                    break;
+                    
+                case 'gpm':
+                    content += `
+                        <div class="nasa-module">
+                            <h3>??? Mision de Precipitacion Global</h3>
+                            <p>GPM proporciona mediciones avanzadas de precipitacion global cada 30 minutos, esencial para modelar la recarga de acuiferos.</p>
+                            
+                            <div class="data-visualization">
+                                <div class="metric-row">
+                                    <span>Cobertura:</span>
+                                    <span class="metric-value">90¡ÆN - 90¡ÆS</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Resolucion:</span>
+                                    <span class="metric-value">0.1¡Æ x 0.1¡Æ</span>
+                                </div>
+                            </div>
+                            
+                            <p><strong>Precipitacion anual Ipiales:</strong> ~1,200 mm concentrados en abril-mayo y octubre-noviembre.</p>
+                            <a href="https://gpm.nasa.gov/data" target="_blank" class="action-button">Datos GPM IMERG</a>
+                        </div>
+                    `;
+                    break;
+                    
+                case 'alcaldia':
+                    content += `
+                        <div class="nasa-module">
+                            <h3>??? Plan de Gestion Integral</h3>
+                            <p>Implementacion de politicas publicas basadas en datos satelitales para la gestion sostenible del agua en Ipiales.</p>
+                            
+                            <div class="data-visualization">
+                                <div class="metric-row">
+                                    <span>Poblacion servida:</span>
+                                    <span class="metric-value">141,000</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Cobertura acueducto:</span>
+                                    <span class="metric-value">89%</span>
+                                </div>
+                                <div class="metric-row">
+                                    <span>Demanda diaria:</span>
+                                    <span class="metric-value">18,000 m©ø</span>
+                                </div>
+                            </div>
+                            
+                            <p><strong>Proyectos en ejecucion:</strong> Construccion de pozos profundos instrumentados con sensores de nivel conectados al sistema de alerta temprana.</p>
+                        </div>
+                    `;
+                    break;
+            }
+
+            body.innerHTML = content;
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modal-3d').style.display = 'none';
+        }
+
+        function updateStats() {
+            document.getElementById('stat-water').textContent = gameState.stats.waterZones;
+            document.getElementById('stat-satellites').textContent = gameState.stats.satellitesUsed;
+            document.getElementById('stat-data').textContent = gameState.stats.dataCollected;
+            
+            const progress = Math.floor((gameState.stats.satellitesUsed / 6) * 100);
+            document.getElementById('stat-progress').textContent = progress + '%';
+        }
+
+        function updateMissions() {
+            const missions = ['grace', 'smap', 'landsat', 'sgc', 'gpm', 'alcaldia'];
+            let completed = 0;
+            
+            missions.forEach(mission => {
+                const element = document.getElementById('mission-' + mission);
+                if (gameState.missions[mission]) {
+                    element.classList.add('completed');
+                    completed++;
+                }
+            });
+            
+            document.getElementById('main-progress').style.width = (completed / 6 * 100) + '%';
+        }
+
+        function showNotification(text) {
+            const notif = document.getElementById('notification');
+            notif.textContent = text;
+            notif.classList.add('show');
+            
+            setTimeout(() => {
+                notif.classList.remove('show');
+            }, 3000);
+        }
+
+        function updateMinimap() {
+            const canvas = document.getElementById('minimap-canvas');
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            
+            // Limpiar canvas
+            ctx.clearRect(0, 0, 250, 250);
+
+            // Fondo
+            ctx.fillStyle = '#0a0e27';
+            ctx.fillRect(0, 0, 250, 250);
+
+            // Escalar coordenadas
+            const scale = 250 / 400;
+            const offsetX = 125;
+            const offsetZ = 125;
+
+            // Dibujar edificios
+            gameState.buildings.forEach(building => {
+                const x = building.position.x * scale + offsetX;
+                const z = building.position.z * scale + offsetZ;
+                
+                ctx.beginPath();
+                ctx.arc(x, z, 8, 0, Math.PI * 2);
+                ctx.fillStyle = building.userData.type === 'sgc' ? '#FFD700' : '#00d2ff';
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // Dibujar jugador
+            const px = gameState.player.x * scale + offsetX;
+            const pz = gameState.player.z * scale + offsetZ;
+            
+            ctx.beginPath();
+            ctx.arc(px, pz, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFD700';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Direccion del jugador
+            if (playerMesh) {
+                ctx.beginPath();
+                ctx.moveTo(px, pz);
+                ctx.lineTo(
+                    px + Math.sin(playerMesh.rotation.y) * 15,
+                    pz + Math.cos(playerMesh.rotation.y) * 15
+                );
+                ctx.strokeStyle = '#FFD700';
+                ctx.stroke();
+            }
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (!clock) return;
+            
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // Animar carros
+            cars.forEach(car => {
+                car.position.add(car.userData.velocity);
+                
+                // Resetear posicion si sale del mundo
+                if (Math.abs(car.position.x) > 200 || Math.abs(car.position.z) > 200) {
+                    if (car.userData.axis === 'x') {
+                        car.position.x = -Math.sign(car.position.x) * 200;
+                    } else {
+                        car.position.z = -Math.sign(car.position.z) * 200;
+                    }
+                }
+            });
+
+            // Animar peatones
+            pedestrians.forEach(ped => {
+                const direction = new THREE.Vector3().subVectors(ped.userData.target, ped.position).normalize();
+                ped.position.add(direction.multiplyScalar(ped.userData.speed));
+                
+                if (ped.position.distanceTo(ped.userData.target) < 2) {
+                    ped.userData.target.set(
+                        (Math.random() - 0.5) * 300,
+                        0,
+                        (Math.random() - 0.5) * 300
+                    );
+                }
+                
+                ped.rotation.y = Math.atan2(direction.x, direction.z);
+            });
+
+            // Animar particulas de agua
+            waterParticles.forEach(particle => {
+                particle.position.y = particle.userData.baseY + 
+                    Math.sin(time * particle.userData.speed + particle.userData.offset) * 2;
+                particle.rotation.y += 0.02;
+            });
+
+            // Animar aura del jugador
+            if (playerLight) {
+                playerLight.intensity = 1 + Math.sin(time * 3) * 0.3;
+            }
+
+            if (controls) controls.update();
+            if (renderer && scene && camera) renderer.render(scene, camera);
+        }
+
+        // Iniciar aplicacion cuando el DOM este listo
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>

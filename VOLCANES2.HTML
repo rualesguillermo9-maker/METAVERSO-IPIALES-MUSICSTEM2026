@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metaverso Volcánico de Nariño - Super Ipial</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            background: #000;
+            color: white;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: grid;
+            grid-template-areas: 
+                "header header header"
+                "left . right"
+                "footer footer footer";
+            grid-template-columns: 220px 1fr 200px;
+            grid-template-rows: auto 1fr auto;
+            gap: 10px;
+            padding: 10px;
+        }
+
+        #ui-layer > * {
+            pointer-events: auto;
+        }
+
+        /* Header Compacto */
+        #header {
+            grid-area: header;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.9) 0%, rgba(160, 82, 45, 0.85) 100%);
+            padding: 8px 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.4);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(15px);
+        }
+
+        .title-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .volcano-icon {
+            font-size: 28px;
+            filter: drop-shadow(0 0 8px rgba(255, 69, 0, 0.7));
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .title-text h1 {
+            font-size: 20px;
+            color: #FFD700;
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+            letter-spacing: 0.5px;
+        }
+
+        .subtitle {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.8);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Stats Compactos */
+        .stats-container {
+            display: flex;
+            gap: 10px;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 18px;
+            font-weight: bold;
+            color: #FFD700;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.7);
+            text-transform: uppercase;
+        }
+
+        /* Left Panel - Volcanoes Compacto */
+        #volcanoes-panel {
+            grid-area: left;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.9) 0%, rgba(0, 40, 80, 0.85) 100%);
+            border-radius: 12px;
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            padding: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(15px);
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .panel-title h2 {
+            color: #FFD700;
+            font-size: 14px;
+        }
+
+        .volcano-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .volcano-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .volcano-item:hover {
+            background: rgba(255, 215, 0, 0.2);
+            transform: translateX(3px);
+            border-color: #FFD700;
+        }
+
+        .volcano-item.active {
+            background: rgba(255, 215, 0, 0.3);
+            border-color: #FFD700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+
+        .volcano-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff4444;
+            box-shadow: 0 0 8px #ff4444;
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .volcano-info h3 {
+            color: white;
+            font-size: 12px;
+            margin-bottom: 1px;
+        }
+
+        .volcano-info span {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        /* Right Panel - Controls Compacto */
+        #controls-panel {
+            grid-area: right;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-box {
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.9) 0%, rgba(0, 40, 80, 0.85) 100%);
+            border-radius: 12px;
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            padding: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(15px);
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 3px;
+            margin: 8px 0;
+        }
+
+        .key {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            padding: 6px;
+            text-align: center;
+            font-family: monospace;
+            font-size: 12px;
+            color: #00d2ff;
+            transition: all 0.2s;
+        }
+
+        .key:hover {
+            background: rgba(0, 210, 255, 0.2);
+            border-color: #00d2ff;
+        }
+
+        .key.active {
+            background: rgba(0, 210, 255, 0.4);
+            transform: scale(0.95);
+        }
+
+        /* Footer Compacto */
+        #footer {
+            grid-area: footer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.15) 0%, rgba(255, 165, 0, 0.15) 100%);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            padding: 10px 15px;
+            backdrop-filter: blur(15px);
+        }
+
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .player-avatar {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.4);
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+
+        .player-details h3 {
+            color: #FFD700;
+            font-size: 14px;
+        }
+
+        .player-details p {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 10px;
+        }
+
+        .coordinates {
+            font-family: monospace;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 210, 255, 0.3);
+        }
+
+        .coord-value {
+            color: #00d2ff;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* Modal */
+        #modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(15px);
+        }
+
+        #modal-content {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f4b 100%);
+            border-radius: 20px;
+            padding: 25px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            border: 2px solid;
+            border-image: linear-gradient(135deg, #00d2ff 0%, #FFD700 100%) 1;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+            position: relative;
+            animation: modalAppear 0.4s ease;
+        }
+
+        @keyframes modalAppear {
+            from { opacity: 0; transform: scale(0.8) translateY(50px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        #close-modal {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 28px;
+            color: white;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        #close-modal:hover {
+            background: rgba(255, 0, 0, 0.3);
+            transform: rotate(90deg);
+        }
+
+        .modal-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: #FFD700;
+            font-size: 28px;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .nasa-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .nasa-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 18px;
+            border-left: 4px solid #00d2ff;
+            transition: transform 0.3s;
+            cursor: pointer;
+            text-decoration: none;
+            color: white;
+            display: block;
+        }
+
+        .nasa-card:hover {
+            transform: translateY(-3px);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .nasa-card h3 {
+            color: #00d2ff;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .nasa-card p {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        /* Tooltip */
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #FFD700;
+            border-radius: 8px;
+            padding: 8px 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+            font-size: 12px;
+            color: #FFD700;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        #tooltip.visible {
+            opacity: 1;
+        }
+
+        /* Notification */
+        #notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.95) 0%, rgba(255, 165, 0, 0.95) 100%);
+            color: #000;
+            padding: 20px 40px;
+            border-radius: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 3000;
+            transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            text-align: center;
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        #notification.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Loading Screen */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            z-index: 5000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #FFD700;
+        }
+
+        .volcano-loader {
+            width: 80px;
+            height: 80px;
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .volcano-loader::before {
+            content: "🌋";
+            font-size: 60px;
+            position: absolute;
+            animation: erupt 1.5s ease-in-out infinite;
+        }
+
+        @keyframes erupt {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.2); filter: brightness(1.5) drop-shadow(0 0 20px #ff4500); }
+        }
+
+        .loading-text {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .loading-subtext {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+        }
+
+        /* Audio Controls */
+        .audio-control {
+            position: fixed;
+            bottom: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #FFD700;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            z-index: 100;
+            transition: all 0.3s;
+        }
+
+        .audio-control:hover {
+            transform: scale(1.1);
+            background: rgba(255, 215, 0, 0.2);
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            #ui-layer {
+                grid-template-columns: 180px 1fr 160px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            #ui-layer {
+                grid-template-areas: 
+                    "header"
+                    "left"
+                    "footer";
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+                gap: 8px;
+                padding: 8px;
+            }
+            
+            #controls-panel, #volcanoes-panel {
+                max-height: 150px;
+            }
+            
+            #header {
+                padding: 6px 10px;
+            }
+            
+            .title-text h1 {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="volcano-loader"></div>
+        <h2 class="loading-text">Cargando Metaverso Volcánico...</h2>
+        <p class="loading-subtext">Generando terreno, volcanes y ecosistema</p>
+    </div>
+
+    <!-- Canvas 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        <!-- Header -->
+        <div id="header">
+            <div class="title-section">
+                <span class="volcano-icon">🌋</span>
+                <div class="title-text">
+                    <h1>VOLCANES DE NARIÑO</h1>
+                    <span class="subtitle">Metaverso Educativo Interactivo</span>
+                </div>
+            </div>
+            <div class="stats-container">
+                <div class="stat-box">
+                    <div class="stat-number">5</div>
+                    <div class="stat-label">Volcanes</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="visited-count">0</div>
+                    <div class="stat-label">Visitados</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Left Panel - Volcano List -->
+        <div id="volcanoes-panel">
+            <div class="panel-title">
+                <span style="font-size: 18px;">🗻</span>
+                <h2>Volcanes Activos</h2>
+            </div>
+            <div class="volcano-list">
+                <div class="volcano-item" id="volcano-galeras" onclick="focusVolcano('galeras')">
+                    <div class="volcano-status"></div>
+                    <div class="volcano-info">
+                        <h3>Volcán Galeras</h3>
+                        <span>4,276 msnm - Pasto</span>
+                    </div>
+                </div>
+                <div class="volcano-item" id="volcano-cumbal" onclick="focusVolcano('cumbal')">
+                    <div class="volcano-status"></div>
+                    <div class="volcano-info">
+                        <h3>Volcán Cumbal</h3>
+                        <span>4,764 msnm - Cumbal</span>
+                    </div>
+                </div>
+                <div class="volcano-item" id="volcano-azufral" onclick="focusVolcano('azufral')">
+                    <div class="volcano-status"></div>
+                    <div class="volcano-info">
+                        <h3>Volcán Azufral</h3>
+                        <span>4,070 msnm - Túquerres</span>
+                    </div>
+                </div>
+                <div class="volcano-item" id="volcano-chiles" onclick="focusVolcano('chiles')">
+                    <div class="volcano-status"></div>
+                    <div class="volcano-info">
+                        <h3>Volcán Chiles</h3>
+                        <span>4,723 msnm - Cumbal</span>
+                    </div>
+                </div>
+                <div class="volcano-item" id="volcano-morasurco" onclick="focusVolcano('morasurco')">
+                    <div class="volcano-status"></div>
+                    <div class="volcano-info">
+                        <h3>Volcán Morasurco</h3>
+                        <span>4,412 msnm - La Florida</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel - Controls -->
+        <div id="controls-panel">
+            <div class="control-box">
+                <div class="panel-title" style="margin-bottom: 8px;">
+                    <span style="font-size: 18px;">🎮</span>
+                    <h2>Controles</h2>
+                </div>
+                <div class="control-grid">
+                    <div></div>
+                    <div class="key" id="key-up">↑</div>
+                    <div></div>
+                    <div class="key" id="key-left">←</div>
+                    <div class="key" id="key-down">↓</div>
+                    <div class="key" id="key-right">→</div>
+                </div>
+                <p style="text-align: center; color: rgba(255,255,255,0.7); font-size: 10px; margin-top: 8px;">
+                    Usa las flechas para mover a Super Ipial
+                </p>
+            </div>
+            
+            <div class="control-box">
+                <div class="panel-title" style="margin-bottom: 8px;">
+                    <span style="font-size: 18px;">💡</span>
+                    <h2>Instrucciones</h2>
+                </div>
+                <ul style="color: rgba(255,255,255,0.8); font-size: 11px; line-height: 1.8; padding-left: 15px;">
+                    <li>Acércate a un volcán para interactuar</li>
+                    <li>Haz clic en el volcán para información</li>
+                    <li>Galeras: Datos NASA sobre agua</li>
+                    <li>Cumbal: Abrir archivo TRASNOCHO</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div id="footer">
+            <div class="player-info">
+                <div class="player-avatar">🦸</div>
+                <div class="player-details">
+                    <h3>SUPER IPIAL</h3>
+                    <p>Explorador Volcánico</p>
+                </div>
+            </div>
+            <div class="coordinates">
+                <div style="font-size: 9px; color: rgba(255,255,255,0.6); margin-bottom: 3px;">POSICIÓN GPS</div>
+                <div class="coord-value" id="coords">X: 0 | Z: 0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tooltip -->
+    <div id="tooltip"></div>
+
+    <!-- Modal -->
+    <div id="modal-overlay">
+        <div id="modal-content">
+            <span id="close-modal" onclick="closeModal()">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification"></div>
+
+    <!-- Audio Control -->
+    <div class="audio-control" onclick="toggleAudio()" id="audio-btn">
+        🔊
+    </div>
+
+    <script>
+        // Estado global
+        const gameState = {
+            player: { x: 0, z: 0, y: 0, rotation: 0 },
+            visited: new Set(),
+            currentVolcano: null,
+            audioPlaying: false,
+            volcanoes: {
+                galeras: { x: -150, z: -150, height: 60, color: 0x8B4513, name: "GALERAS", visited: false },
+                cumbal: { x: 150, z: -150, height: 80, color: 0x696969, name: "CUMBAL", visited: false },
+                azufral: { x: 0, z: -200, height: 50, color: 0xFFD700, name: "AZUFRAL", visited: false },
+                chiles: { x: 150, z: 150, height: 75, color: 0x2F4F4F, name: "CHILES", visited: false },
+                morasurco: { x: -150, z: 150, height: 65, color: 0xA0522D, name: "MORASURCO", visited: false }
+            }
+        };
+
+        // Variables Three.js
+        let scene, camera, renderer, controls;
+        let playerMesh, playerLight;
+        let raycaster, mouse;
+        let clock;
+        let volcanoMeshes = {};
+        let animals = [];
+        let riverParticles = [];
+        let audioContext, backgroundMusic;
+
+        // Inicialización
+        function init() {
+            try {
+                // Escena
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 50, 400);
+
+                // Cámara
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 80, 150);
+
+                // Renderer
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+                // Controles
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+                controls.maxPolarAngle = Math.PI / 2.2;
+                controls.minDistance = 30;
+                controls.maxDistance = 300;
+
+                // Raycaster
+                raycaster = new THREE.Raycaster();
+                mouse = new THREE.Vector2();
+
+                // Reloj
+                clock = new THREE.Clock();
+
+                // Iluminación
+                setupLighting();
+
+                // Crear mundo
+                createTerrain();
+                createVolcanoes();
+                createRivers();
+                createAnimals();
+                createPlayer();
+                createVegetation();
+
+                // Eventos
+                setupEventListeners();
+
+                // Iniciar audio
+                initAudio();
+
+                // Ocultar loading
+                setTimeout(() => {
+                    document.getElementById('loading').style.display = 'none';
+                }, 2000);
+
+                // Animación
+                animate();
+
+            } catch (error) {
+                console.error("Error en init:", error);
+            }
+        }
+
+        function setupLighting() {
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(100, 200, 100);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -300;
+            dirLight.shadow.camera.right = 300;
+            dirLight.shadow.camera.top = 300;
+            dirLight.shadow.camera.bottom = -300;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+        }
+
+        function createTerrain() {
+            // Suelo base con ondulaciones
+            const geometry = new THREE.PlaneGeometry(600, 600, 100, 100);
+            const positions = geometry.attributes.position;
+            
+            for (let i = 0; i < positions.count; i++) {
+                const x = positions.getX(i);
+                const y = positions.getY(i);
+                const z = positions.getZ(i);
+                // Crear ondulaciones suaves para el terreno
+                const height = Math.sin(x * 0.01) * Math.cos(y * 0.01) * 5 + 
+                              Math.sin(x * 0.05) * Math.cos(y * 0.05) * 2;
+                positions.setZ(i, z + height);
+            }
+            
+            geometry.computeVertexNormals();
+
+            const material = new THREE.MeshLambertMaterial({ 
+                color: 0x4a7c59,
+                side: THREE.DoubleSide
+            });
+            const ground = new THREE.Mesh(geometry, material);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+        }
+
+        function createVolcanoes() {
+            Object.keys(gameState.volcanoes).forEach(key => {
+                const v = gameState.volcanoes[key];
+                const group = new THREE.Group();
+                group.position.set(v.x, 0, v.z);
+
+                // Base del volcán (cono)
+                const geometry = new THREE.ConeGeometry(40, v.height, 32);
+                const material = new THREE.MeshLambertMaterial({ 
+                    color: v.color,
+                    roughness: 0.8 
+                });
+                const volcano = new THREE.Mesh(geometry, material);
+                volcano.position.y = v.height / 2;
+                volcano.castShadow = true;
+                volcano.receiveShadow = true;
+                group.add(volcano);
+
+                // Cráter
+                const craterGeo = new THREE.CylinderGeometry(8, 6, 4, 16);
+                const craterMat = new THREE.MeshLambertMaterial({ color: 0x2d1810 });
+                const crater = new THREE.Mesh(craterGeo, craterMat);
+                crater.position.y = v.height - 2;
+                group.add(crater);
+
+                // Lava en el cráter (para Galeras principalmente)
+                if (key === 'galeras') {
+                    const lavaGeo = new THREE.CircleGeometry(6, 16);
+                    const lavaMat = new THREE.MeshBasicMaterial({ 
+                        color: 0xff4500,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    const lava = new THREE.Mesh(lavaGeo, lavaMat);
+                    lava.rotation.x = -Math.PI / 2;
+                    lava.position.y = v.height - 3;
+                    group.add(lava);
+
+                    // Luz de lava
+                    const lavaLight = new THREE.PointLight(0xff4500, 1, 50);
+                    lavaLight.position.y = v.height;
+                    group.add(lavaLight);
+                }
+
+                // Nieve en la cumbre (para Cumbal y Chiles)
+                if (key === 'cumbal' || key === 'chiles') {
+                    const snowGeo = new THREE.ConeGeometry(15, 20, 16);
+                    const snowMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+                    const snow = new THREE.Mesh(snowGeo, snowMat);
+                    snow.position.y = v.height - 10;
+                    group.add(snow);
+                }
+
+                // Letrero flotante
+                createFloatingLabel(v.name, 0, v.height + 15, 0, group);
+
+                // Datos para interacción
+                group.userData = { 
+                    type: 'volcano', 
+                    id: key,
+                    name: v.name 
+                };
+
+                scene.add(group);
+                volcanoMeshes[key] = group;
+            });
+        }
+
+        function createFloatingLabel(text, x, y, z, parent) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 512;
+            canvas.height = 128;
+            
+            context.font = 'bold 80px Arial';
+            context.fillStyle = '#FFD700';
+            context.textAlign = 'center';
+            context.shadowColor = 'rgba(0,0,0,1)';
+            context.shadowBlur = 10;
+            context.fillText(text, 256, 90);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.position.set(x, y, z);
+            sprite.scale.set(40, 10, 1);
+            parent.add(sprite);
+        }
+
+        function createRivers() {
+            // Río principal serpenteante
+            const riverPoints = [];
+            for (let i = 0; i <= 20; i++) {
+                const t = i / 20;
+                const x = Math.sin(t * Math.PI * 2) * 100;
+                const z = (t - 0.5) * 400;
+                riverPoints.push(new THREE.Vector3(x, 0.2, z));
+            }
+
+            const riverCurve = new THREE.CatmullRomCurve3(riverPoints);
+            const riverGeo = new THREE.TubeGeometry(riverCurve, 64, 8, 8, false);
+            const riverMat = new THREE.MeshPhongMaterial({ 
+                color: 0x00d2ff,
+                transparent: true,
+                opacity: 0.8,
+                shininess: 100
+            });
+            const river = new THREE.Mesh(riverGeo, riverMat);
+            scene.add(river);
+
+            // Partículas de agua
+            for (let i = 0; i < 100; i++) {
+                const particle = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.3, 6, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })
+                );
+                const t = Math.random();
+                const pos = riverCurve.getPoint(t);
+                particle.position.set(
+                    pos.x + (Math.random() - 0.5) * 10,
+                    0.5 + Math.random() * 2,
+                    pos.z + (Math.random() - 0.5) * 10
+                );
+                particle.userData = {
+                    baseY: particle.position.y,
+                    speed: 0.02 + Math.random() * 0.03,
+                    offset: Math.random() * Math.PI * 2
+                };
+                scene.add(particle);
+                riverParticles.push(particle);
+            }
+
+            // Quebradas laterales
+            for (let i = 0; i < 5; i++) {
+                const creekGeo = new THREE.CylinderGeometry(3, 3, 200, 8);
+                const creekMat = new THREE.MeshPhongMaterial({ 
+                    color: 0x87CEEB,
+                    transparent: true,
+                    opacity: 0.7
+                });
+                const creek = new THREE.Mesh(creekGeo, creekMat);
+                creek.rotation.z = Math.PI / 2;
+                creek.rotation.y = Math.random() * Math.PI;
+                creek.position.set(
+                    (Math.random() - 0.5) * 300,
+                    0.2,
+                    (Math.random() - 0.5) * 300
+                );
+                scene.add(creek);
+            }
+        }
+
+        function createAnimals() {
+            // Vicuñas/llamas
+            for (let i = 0; i < 15; i++) {
+                const animal = createAnimal(0xD2691E); // Color marrón
+                animal.position.set(
+                    (Math.random() - 0.5) * 400,
+                    0,
+                    (Math.random() - 0.5) * 400
+                );
+                animal.userData = {
+                    type: 'llama',
+                    target: new THREE.Vector3(),
+                    speed: 0.05
+                };
+                setNewTarget(animal);
+                animals.push(animal);
+                scene.add(animal);
+            }
+
+            // Cóndores
+            for (let i = 0; i < 8; i++) {
+                const condor = createCondor();
+                condor.position.set(
+                    (Math.random() - 0.5) * 400,
+                    50 + Math.random() * 50,
+                    (Math.random() - 0.5) * 400
+                );
+                condor.userData = {
+                    type: 'condor',
+                    angle: Math.random() * Math.PI * 2,
+                    radius: 50 + Math.random() * 100,
+                    speed: 0.005 + Math.random() * 0.005,
+                    center: new THREE.Vector3(0, 80, 0)
+                };
+                animals.push(condor);
+                scene.add(condor);
+            }
+        }
+
+        function createAnimal(color) {
+            const group = new THREE.Group();
+            
+            // Cuerpo
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 1.5, 3),
+                new THREE.MeshLambertMaterial({ color: color })
+            );
+            body.position.y = 1.5;
+            body.castShadow = true;
+            group.add(body);
+
+            // Cuello
+            const neck = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.5, 0.8, 2, 8),
+                new THREE.MeshLambertMaterial({ color: color })
+            );
+            neck.position.set(0, 3, 1);
+            neck.rotation.x = -0.3;
+            group.add(neck);
+
+            // Cabeza
+            const head = new THREE.Mesh(
+                new THREE.BoxGeometry(1, 1, 1.5),
+                new THREE.MeshLambertMaterial({ color: color })
+            );
+            head.position.set(0, 4, 1.8);
+            group.add(head);
+
+            // Patas
+            [-0.8, 0.8].forEach(x => {
+                [-1, 1].forEach(z => {
+                    const leg = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.2, 0.2, 1.5, 8),
+                        new THREE.MeshLambertMaterial({ color: 0x8B4513 })
+                    );
+                    leg.position.set(x, 0.75, z);
+                    group.add(leg);
+                });
+            });
+
+            return group;
+        }
+
+        function createCondor() {
+            const group = new THREE.Group();
+            
+            // Cuerpo
+            const body = new THREE.Mesh(
+                new THREE.ConeGeometry(0.8, 2, 8),
+                new THREE.MeshLambertMaterial({ color: 0x2F4F4F })
+            );
+            body.rotation.x = Math.PI / 2;
+            group.add(body);
+
+            // Alas
+            const wingGeo = new THREE.BoxGeometry(6, 0.2, 1.5);
+            const wingMat = new THREE.MeshLambertMaterial({ color: 0x2F4F4F });
+            
+            const leftWing = new THREE.Mesh(wingGeo, wingMat);
+            leftWing.position.set(-3, 0, 0);
+            group.add(leftWing);
+            
+            const rightWing = new THREE.Mesh(wingGeo, wingMat);
+            rightWing.position.set(3, 0, 0);
+            group.add(rightWing);
+
+            group.userData.wings = { left: leftWing, right: rightWing };
+
+            return group;
+        }
+
+        function setNewTarget(animal) {
+            animal.userData.target.set(
+                (Math.random() - 0.5) * 400,
+                0,
+                (Math.random() - 0.5) * 400
+            );
+        }
+
+        function createPlayer() {
+            playerMesh = new THREE.Group();
+            playerMesh.position.set(0, 0, 0);
+
+            // Cuerpo de Super Ipial (estilo superhéroe)
+            const bodyGroup = new THREE.Group();
+
+            // Capa roja
+            const cape = new THREE.Mesh(
+                new THREE.BoxGeometry(4, 6, 0.5),
+                new THREE.MeshLambertMaterial({ color: 0xFF0000 })
+            );
+            cape.position.set(0, 4, 2.5);
+            bodyGroup.add(cape);
+
+            // Traje dorado
+            const suit = new THREE.Mesh(
+                new THREE.CylinderGeometry(2, 2, 6, 8),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            suit.position.y = 4;
+            suit.castShadow = true;
+            bodyGroup.add(suit);
+
+            // Emblema
+            const emblem = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.5, 1.5, 0.5, 6),
+                new THREE.MeshLambertMaterial({ color: 0x00d2ff })
+            );
+            emblem.rotation.x = Math.PI / 2;
+            emblem.position.set(0, 5, 2);
+            bodyGroup.add(emblem);
+
+            // Cabeza
+            const head = new THREE.Mesh(
+                new THREE.SphereGeometry(1.5, 16, 16),
+                new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+            );
+            head.position.y = 8;
+            bodyGroup.add(head);
+
+            // Máscara
+            const mask = new THREE.Mesh(
+                new THREE.BoxGeometry(1.6, 0.8, 1.6),
+                new THREE.MeshLambertMaterial({ color: 0x000080 })
+            );
+            mask.position.y = 8.2;
+            bodyGroup.add(mask);
+
+            playerMesh.add(bodyGroup);
+
+            // Aura luminosa
+            playerLight = new THREE.PointLight(0xFFD700, 1, 30);
+            playerLight.position.y = 5;
+            playerMesh.add(playerLight);
+
+            scene.add(playerMesh);
+        }
+
+        function createVegetation() {
+            // Árboles dispersos
+            for (let i = 0; i < 50; i++) {
+                const x = (Math.random() - 0.5) * 500;
+                const z = (Math.random() - 0.5) * 500;
+                
+                // Evitar volcanes
+                let nearVolcano = false;
+                Object.values(gameState.volcanoes).forEach(v => {
+                    if (Math.sqrt((x - v.x) ** 2 + (z - v.z) ** 2) < 60) nearVolcano = true;
+                });
+                
+                if (!nearVolcano) createTree(x, z);
+            }
+        }
+
+        function createTree(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            // Tronco
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.5, 0.8, 4, 8),
+                new THREE.MeshLambertMaterial({ color: 0x8B4513 })
+            );
+            trunk.position.y = 2;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            // Hojas
+            const leaves = new THREE.Mesh(
+                new THREE.ConeGeometry(3, 8, 8),
+                new THREE.MeshLambertMaterial({ color: 0x228B22 })
+            );
+            leaves.position.y = 7;
+            leaves.castShadow = true;
+            group.add(leaves);
+
+            scene.add(group);
+        }
+
+        function setupEventListeners() {
+            // Teclado
+            document.addEventListener('keydown', (e) => {
+                const speed = 3;
+                const key = e.key;
+                
+                // Visual feedback
+                if (key === 'ArrowUp') document.getElementById('key-up').classList.add('active');
+                if (key === 'ArrowDown') document.getElementById('key-down').classList.add('active');
+                if (key === 'ArrowLeft') document.getElementById('key-left').classList.add('active');
+                if (key === 'ArrowRight') document.getElementById('key-right').classList.add('active');
+
+                switch(key) {
+                    case 'ArrowUp':
+                    case 'w':
+                    case 'W':
+                        movePlayer(0, -speed);
+                        break;
+                    case 'ArrowDown':
+                    case 's':
+                    case 'S':
+                        movePlayer(0, speed);
+                        break;
+                    case 'ArrowLeft':
+                    case 'a':
+                    case 'A':
+                        movePlayer(-speed, 0);
+                        break;
+                    case 'ArrowRight':
+                    case 'd':
+                    case 'D':
+                        movePlayer(speed, 0);
+                        break;
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                const key = e.key;
+                if (key === 'ArrowUp') document.getElementById('key-up').classList.remove('active');
+                if (key === 'ArrowDown') document.getElementById('key-down').classList.remove('active');
+                if (key === 'ArrowLeft') document.getElementById('key-left').classList.remove('active');
+                if (key === 'ArrowRight') document.getElementById('key-right').classList.remove('active');
+            });
+
+            // Mouse
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('click', onMouseClick);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function movePlayer(dx, dz) {
+            gameState.player.x += dx;
+            gameState.player.z += dz;
+            
+            // Límites del mundo
+            gameState.player.x = Math.max(-290, Math.min(290, gameState.player.x));
+            gameState.player.z = Math.max(-290, Math.min(290, gameState.player.z));
+
+            // Rotación suave
+            if (dx !== 0 || dz !== 0) {
+                const targetRotation = Math.atan2(dx, dz);
+                playerMesh.rotation.y = targetRotation;
+            }
+
+            // Actualizar posición con animación de caminata
+            const time = Date.now() * 0.01;
+            playerMesh.position.x = gameState.player.x;
+            playerMesh.position.z = gameState.player.z;
+            playerMesh.position.y = Math.abs(Math.sin(time)) * 0.5;
+
+            // Actualizar cámara
+            const offset = new THREE.Vector3(0, 50, 80);
+            camera.position.x = playerMesh.position.x + offset.x;
+            camera.position.z = playerMesh.position.z + offset.z;
+            camera.lookAt(playerMesh.position);
+            controls.target.copy(playerMesh.position);
+
+            // Actualizar coordenadas en UI
+            document.getElementById('coords').textContent = 
+                `X: ${Math.round(gameState.player.x)} | Z: ${Math.round(gameState.player.z)}`;
+
+            checkVolcanoProximity();
+        }
+
+        function checkVolcanoProximity() {
+            Object.keys(gameState.volcanoes).forEach(key => {
+                const v = gameState.volcanoes[key];
+                const distance = Math.sqrt(
+                    (gameState.player.x - v.x) ** 2 + 
+                    (gameState.player.z - v.z) ** 2
+                );
+
+                if (distance < 50 && !v.visited) {
+                    v.visited = true;
+                    gameState.visited.add(key);
+                    document.getElementById('visited-count').textContent = gameState.visited.size;
+                    document.getElementById('volcano-' + key).classList.add('active');
+                    showNotification(`¡Descubierto: Volcán ${v.name}!`);
+                    
+                    if (key === 'galeras') {
+                        setTimeout(() => showGalerasMenu(), 1000);
+                    }
+                }
+
+                // Efecto de iluminación cuando está cerca
+                if (volcanoMeshes[key]) {
+                    const intensity = Math.max(0, 1 - distance / 100);
+                    volcanoMeshes[key].children.forEach(child => {
+                        if (child.material && child.material.emissive) {
+                            child.material.emissive.setHex(0xff4500);
+                            child.material.emissiveIntensity = intensity * 0.5;
+                        }
+                    });
+                }
+            });
+        }
+
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            
+            const tooltip = document.getElementById('tooltip');
+            let found = false;
+
+            for (let intersect of intersects) {
+                let obj = intersect.object;
+                while (obj.parent && !obj.userData.type) {
+                    obj = obj.parent;
+                }
+                
+                if (obj.userData.type === 'volcano') {
+                    tooltip.textContent = `🌋 ${obj.userData.name} - Haz clic para explorar`;
+                    tooltip.style.left = event.clientX + 15 + 'px';
+                    tooltip.style.top = event.clientY + 15 + 'px';
+                    tooltip.classList.add('visible');
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                tooltip.classList.remove('visible');
+            }
+        }
+
+        function onMouseClick(event) {
+            if (event.target.closest('#ui-layer')) return;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+
+            for (let intersect of intersects) {
+                let obj = intersect.object;
+                while (obj.parent && !obj.userData.type) {
+                    obj = obj.parent;
+                }
+                
+                if (obj.userData.type === 'volcano') {
+                    handleVolcanoClick(obj.userData.id);
+                    break;
+                }
+            }
+        }
+
+        function handleVolcanoClick(volcanoId) {
+            switch(volcanoId) {
+                case 'galeras':
+                    showGalerasMenu();
+                    break;
+                case 'cumbal':
+                    openTrasnocho();
+                    break;
+                case 'azufral':
+                    openAzufralLink();
+                    break;
+                default:
+                    showVolcanoInfo(volcanoId);
+            }
+        }
+
+        function openAzufralLink() {
+            // Abrir el enlace de Gemini compartido
+            window.open('https://gemini.google.com/share/7c0705973563', '_blank');
+            showNotification("Abriendo información del Volcán Azufral...");
+        }
+
+        function showGalerasMenu() {
+            const modal = document.getElementById('modal-overlay');
+            const body = document.getElementById('modal-body');
+            
+            body.innerHTML = `
+                <div class="modal-header">
+                    <h2>🌋 VOLCÁN GALERAS - CENTRO DE DATOS NASA</h2>
+                    <p style="color: rgba(255,255,255,0.8); margin-top: 10px; font-size: 14px;">Accede a información satelital verificada sobre recursos hídricos y medio ambiente</p>
+                </div>
+                <div class="nasa-grid">
+                    <a href="https://gpm.nasa.gov/" target="_blank" class="nasa-card">
+                        <h3>🛰️ GPM - Precipitación</h3>
+                        <p>Misión de Medición de Precipitación Global. Datos de lluvia y nieve en tiempo real.</p>
+                    </a>
+                    <a href="https://grace.jpl.nasa.gov/" target="_blank" class="nasa-card">
+                        <h3>🌍 GRACE - Agua Subterránea</h3>
+                        <p>Monitoreo de reservas de agua subterránea y cambios en la masa terrestre.</p>
+                    </a>
+                    <a href="https://svs.gsfc.nasa.gov/30195" target="_blank" class="nasa-card">
+                        <h3>💧 Ciclo Global del Agua</h3>
+                        <p>Visualizaciones animadas del ciclo hidrológico terrestre.</p>
+                    </a>
+                    <a href="https://www.earthdata.nasa.gov/learn/pathfinders/water-resources" target="_blank" class="nasa-card">
+                        <h3>📊 Recursos Hídricos</h3>
+                        <p>Portal completo de datos NASA sobre recursos hídricos globales.</p>
+                    </a>
+                    <a href="https://ozonewatch.gsfc.nasa.gov/" target="_blank" class="nasa-card">
+                        <h3>☀️ Capa de Ozono</h3>
+                        <p>Monitoreo diario del estado de la capa de ozono y agujero polar.</p>
+                    </a>
+                    <a href="https://airs.jpl.nasa.gov/" target="_blank" class="nasa-card">
+                        <h3>🌡️ Calidad del Aire</h3>
+                        <p>Datos sobre composición atmosférica, CO2, ozono y calidad del aire.</p>
+                    </a>
+                    <a href="https://neo.gsfc.nasa.gov/" target="_blank" class="nasa-card">
+                        <h3>🌐 Observatorio Earth</h3>
+                        <p>Imágenes satelitales de temperatura, vegetación, aerosoles y más.</p>
+                    </a>
+                    <a href="https://landsat.gsfc.nasa.gov/" target="_blank" class="nasa-card">
+                        <h3>📡 Landsat - Archivo Terrestre</h3>
+                        <p>Imágenes multiespectrales históricas de la Tierra desde 1972.</p>
+                    </a>
+                </div>
+            `;
+            
+            modal.style.display = 'flex';
+        }
+
+        function openTrasnocho() {
+            // Abrir el archivo TRASNOCHO.HTML en una nueva ventana
+            window.open('TRASNOCHO.HTML', '_blank', 'width=1200,height=800,scrollbars=yes');
+            showNotification("Abriendo archivo TRASNOCHO.HTML...");
+        }
+
+        function showVolcanoInfo(volcanoId) {
+            const v = gameState.volcanoes[volcanoId];
+            const modal = document.getElementById('modal-overlay');
+            const body = document.getElementById('modal-body');
+            
+            const info = {
+                chiles: {
+                    title: "VOLCÁN CHILES",
+                    desc: "Forma un macizo volcánico con el Cumbal. Cumbre nevada y glaciares. Uno de los volcanes más altos de Colombia.",
+                    height: "4,723 msnm",
+                    lastEruption: "Holoceno"
+                },
+                morasurco: {
+                    title: "VOLCÁN MORASURCO",
+                    desc: "Estratovolcán andesítico. Importante fuente de agua para la región de La Florida y Pasto.",
+                    height: "4,412 msnm",
+                    lastEruption: "Desconocida"
+                }
+            };
+
+            const data = info[volcanoId];
+            body.innerHTML = `
+                <div class="modal-header">
+                    <h2>🌋 ${data.title}</h2>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); padding: 25px; border-radius: 12px; border-left: 4px solid #FFD700;">
+                    <p style="font-size: 16px; line-height: 1.6; margin-bottom: 15px;">${data.desc}</p>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                        <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px;">
+                            <div style="color: #00d2ff; font-size: 11px; text-transform: uppercase;">Altura</div>
+                            <div style="font-size: 20px; font-weight: bold; color: #FFD700;">${data.height}</div>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px;">
+                            <div style="color: #00d2ff; font-size: 11px; text-transform: uppercase;">Última Erupción</div>
+                            <div style="font-size: 20px; font-weight: bold; color: #FFD700;">${data.lastEruption}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').style.display = 'none';
+        }
+
+        function focusVolcano(volcanoId) {
+            const v = gameState.volcanoes[volcanoId];
+            
+            // Animar cámara hacia el volcán
+            const startPos = camera.position.clone();
+            const endPos = new THREE.Vector3(v.x + 50, 60, v.z + 50);
+            const startTarget = controls.target.clone();
+            const endTarget = new THREE.Vector3(v.x, v.height/2, v.z);
+            
+            let progress = 0;
+            const animateCamera = () => {
+                progress += 0.02;
+                if (progress <= 1) {
+                    camera.position.lerpVectors(startPos, endPos, progress);
+                    controls.target.lerpVectors(startTarget, endTarget, progress);
+                    requestAnimationFrame(animateCamera);
+                }
+            };
+            animateCamera();
+
+            // Mover jugador cerca del volcán
+            gameState.player.x = v.x + 30;
+            gameState.player.z = v.z + 30;
+            playerMesh.position.x = gameState.player.x;
+            playerMesh.position.z = gameState.player.z;
+            
+            document.getElementById('coords').textContent = 
+                `X: ${Math.round(gameState.player.x)} | Z: ${Math.round(gameState.player.z)}`;
+            
+            checkVolcanoProximity();
+        }
+
+        function showNotification(text) {
+            const notif = document.getElementById('notification');
+            notif.textContent = text;
+            notif.classList.add('show');
+            
+            setTimeout(() => {
+                notif.classList.remove('show');
+            }, 2500);
+        }
+
+        function initAudio() {
+            // Crear contexto de audio
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // Generar música ambiente procedural
+            const playAmbientMusic = () => {
+                if (!gameState.audioPlaying) return;
+                
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                // Notas ambientales tipo flauta de pan andina
+                const notes = [196.00, 220.00, 246.94, 293.66, 329.63]; // G3, A3, B3, D4, E4
+                const note = notes[Math.floor(Math.random() * notes.length)];
+                
+                oscillator.frequency.setValueAtTime(note, audioContext.currentTime);
+                oscillator.type = 'sine';
+                
+                gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.1, audioContext.currentTime + 1);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 4);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 4);
+                
+                setTimeout(playAmbientMusic, Math.random() * 3000 + 2000);
+            };
+
+            gameState.audioPlaying = true;
+            playAmbientMusic();
+        }
+
+        function toggleAudio() {
+            gameState.audioPlaying = !gameState.audioPlaying;
+            document.getElementById('audio-btn').textContent = gameState.audioPlaying ? '🔊' : '🔇';
+            if (gameState.audioPlaying && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // Animar animales
+            animals.forEach(animal => {
+                if (animal.userData.type === 'llama') {
+                    // Movimiento hacia objetivo
+                    const direction = new THREE.Vector3().subVectors(animal.userData.target, animal.position).normalize();
+                    animal.position.add(direction.multiplyScalar(animal.userData.speed));
+                    animal.rotation.y = Math.atan2(direction.x, direction.z);
+                    
+                    if (animal.position.distanceTo(animal.userData.target) < 2) {
+                        setNewTarget(animal);
+                    }
+                    
+                    // Animación de caminata
+                    animal.position.y = Math.abs(Math.sin(time * 5 + animal.id)) * 0.3;
+                } else if (animal.userData.type === 'condor') {
+                    // Vuelo circular
+                    const data = animal.userData;
+                    data.angle += data.speed;
+                    animal.position.x = data.center.x + Math.cos(data.angle) * data.radius;
+                    animal.position.z = data.center.z + Math.sin(data.angle) * data.radius;
+                    animal.position.y = data.center.y + Math.sin(time * 0.5) * 10;
+                    animal.rotation.y = -data.angle;
+                    
+                    // Aleteo
+                    if (animal.userData.wings) {
+                        const wingFlap = Math.sin(time * 10) * 0.3;
+                        animal.userData.wings.left.rotation.z = wingFlap;
+                        animal.userData.wings.right.rotation.z = -wingFlap;
+                    }
+                }
+            });
+
+            // Animar partículas de río
+            riverParticles.forEach(particle => {
+                particle.position.y = particle.userData.baseY + 
+                    Math.sin(time * particle.userData.speed + particle.userData.offset) * 0.5;
+                particle.rotation.y += 0.01;
+            });
+
+            // Animar aura del jugador
+            if (playerLight) {
+                playerLight.intensity = 1 + Math.sin(time * 3) * 0.3;
+            }
+
+            // Animar lava del Galeras
+            if (volcanoMeshes.galeras) {
+                const lava = volcanoMeshes.galeras.children.find(c => c.material && c.material.color.getHex() === 0xff4500);
+                if (lava) {
+                    lava.material.opacity = 0.6 + Math.sin(time * 2) * 0.2;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Iniciar
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
